@@ -430,6 +430,7 @@ nav.bar button.on svg{ filter:drop-shadow(0 0 6px var(--red-glow)); color:#ff5a5
 .rule-i.wl::before, .rule-i[style*="counter-increment:none"]::before{ content:none; }
 .mood{ background-position:center 35% !important; }
 .focus-note{ display:block; width:100%; margin-top:10px; padding:10px; border:1px dashed rgba(255,255,255,.25); border-radius:var(--r); color:var(--dim); font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
+body.is-offline .footer::after{ content:' · offline'; color:#ff5a50; }
 </style>
 </head>
 <body>
@@ -466,7 +467,7 @@ nav.bar button.on svg{ filter:drop-shadow(0 0 6px var(--red-glow)); color:#ff5a5
 
 <script>
 'use strict';
-const VERSION = '3.13.0';
+const VERSION = '3.14.0';
 // Cloud (eigenes Supabase-Projekt nur für Winter Arc). Öffentliche Werte – kein Geheimnis. Leer = Cloud aus.
 const CLOUD = { url:'', key:'' };
 const KEY = 'winterarc_v1';
@@ -1711,6 +1712,7 @@ function whatsNew(){
   let seen = null; try{ seen = localStorage.getItem('winterarc_seen_ver'); localStorage.setItem('winterarc_seen_ver', VERSION); }catch(e){}
   if(!seen || seen === VERSION || !state.arc) return;
   openSheet('<h3>Neu in ' + VERSION + '</h3><ul class="news">'
+    + '<li><b>Offline:</b> Die App funktioniert jetzt auch ohne Internet – auch im Flugmodus. Alles wird gespeichert.</li>'
     + '<li><b>Fokus-Modus:</b> Wähl 3 Gewohnheiten, auf die du dich konzentrierst. Die anderen werden pausiert – nichts geht verloren. Zu finden in den Einstellungen.</li>'
     + '<li><b>Mo–Fr und Wochenende:</b> Gewohnheiten nur an Werktagen (z. B. Hausaufgaben) oder nur am Wochenende. An freien Tagen stehen sie unter „Heute frei“ und zählen nicht gegen deinen perfekten Tag.</li>'
     + '<li><b>Neue Bilder:</b> dein Wolf in fünf Stufen – vom Welpen bis zur Legende mit Rudel – und geschmiedete Münzen für die Abzeichen. Ab 100 Tagen gibt es die rot glühende Meistermünze.</li>'
@@ -1863,6 +1865,14 @@ window.addEventListener('storage', e => { if(e.key === KEY){ const ls = loadLS()
 $('#ver').textContent = 'Version ' + VERSION;
 if(location.search) history.replaceState(null, '', location.pathname);
 render();
+// Offline: App, Bilder und Schriften auf dem Gerät speichern
+if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
+  try{ navigator.serviceWorker.register('sw.js').catch(() => {}); }catch(e){}
+}
+function netBadge(){ document.body.classList.toggle('is-offline', !navigator.onLine); }
+window.addEventListener('online', () => { netBadge(); toast('Wieder online.'); });
+window.addEventListener('offline', () => { netBadge(); toast('Offline – alles wird weiter gespeichert.'); });
+netBadge();
 bootStorage().then(async () => {
   if(!cloudMeta()){ try{ const c = await idbGet('cloud'); if(c) localStorage.setItem(CLOUD_KEY, c); }catch(e){} }
   whatsNew(); cloudSync();

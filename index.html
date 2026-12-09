@@ -431,6 +431,13 @@ nav.bar button.on svg{ filter:drop-shadow(0 0 6px var(--red-glow)); color:#ff5a5
 .mood{ background-position:center 35% !important; }
 .focus-note{ display:block; width:100%; margin-top:10px; padding:10px; border:1px dashed rgba(255,255,255,.25); border-radius:var(--r); color:var(--dim); font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
 body.is-offline .footer::after{ content:' · offline'; color:#ff5a50; }
+.check-top{ display:block; width:100%; text-align:left; margin:0 0 12px; padding:18px; border-radius:var(--r); border:1px solid var(--red);
+  background:linear-gradient(180deg, rgba(224,53,45,.22), rgba(224,53,45,.06)); animation:ckpulse 2.2s ease-in-out infinite; }
+.check-top .k{ display:block; font-size:10.5px; font-weight:800; letter-spacing:.28em; text-transform:uppercase; color:#ff5a50; }
+.check-top b{ display:block; font-family:var(--serif); font-size:28px; font-weight:500; margin:4px 0 2px; color:#fff; }
+.check-top .s{ font-size:12px; font-weight:700; color:var(--dim); }
+@keyframes ckpulse{ 0%,100%{ box-shadow:0 0 0 rgba(224,53,45,0); } 50%{ box-shadow:0 0 28px rgba(224,53,45,.55); } }
+@media (prefers-reduced-motion: reduce){ .check-top{ animation:none; } }
 </style>
 </head>
 <body>
@@ -467,7 +474,7 @@ body.is-offline .footer::after{ content:' · offline'; color:#ff5a50; }
 
 <script>
 'use strict';
-const VERSION = '3.14.0';
+const VERSION = '3.15.0';
 // Cloud (eigenes Supabase-Projekt nur für Winter Arc). Öffentliche Werte – kein Geheimnis. Leer = Cloud aus.
 const CLOUD = { url:'', key:'' };
 const KEY = 'winterarc_v1';
@@ -852,7 +859,7 @@ function renderToday(){
   const hs = activeHabits();
   const t = today(), k = dkey(viewDay), isToday = k === dkey(t);
   const label = isToday ? 'Heute' : (k === dkey(addDays(t,-1)) ? 'Gestern' : longDate(viewDay));
-  let html = (isToday ? storageWarnHtml() + '<button class="sos-big" data-act="sos">Notfallplan</button>' : '') + arcCardHtml(true)
+  let html = (isToday ? storageWarnHtml() + (checkinDue() ? checkinTopHtml() : '') + '<button class="sos-big" data-act="sos">Notfallplan</button>' : '') + arcCardHtml(true)
     + (focusOn() ? '<button class="focus-note" data-act="focus">Fokus: ' + activeHabits().length + ' von ' + state.habits.filter(h => !h.archived).length + ' Gewohnheiten · ändern</button>' : '');
   html += '<div class="daynav"><button class="icon-btn" data-act="prev" aria-label="Vorheriger Tag">' + ARROW_L + '</button>'
     + '<div class="lbl"><b>' + label + '</b><span>' + (isToday ? longDate(viewDay) : 'Nachtragen') + '</span></div>'
@@ -1377,8 +1384,20 @@ function mutHtml(){
 /* ---------- Abend-Check ---------- */
 const MOODS = ['Mies','Schwach','Okay','Gut','Stark'];
 const TRIGGERS = ['Morgens','Abends','Nachts','Im Bett','Am Handy','Allein','Gelangweilt','Gestresst','Müde','Social Media'];
+const checkinDue = () => state.arc && !state.checkins[dkey(today())] && new Date().getHours() >= 18;
+function checkinTopHtml(){
+  return '<button class="check-top" data-act="checkin"><span class="k">Abend-Check</span><b>Wie war dein Tag?</b><span class="s">30 Sekunden – jetzt eintragen</span></button>';
+}
+// Ab 20 Uhr einmal am Abend von selbst öffnen
+function checkinAutoPrompt(){
+  const k = dkey(today());
+  if(!state.arc || state.checkins[k] || new Date().getHours() < 20 || !$('#modal').hidden) return;
+  try{ if(localStorage.getItem('winterarc_ck_prompt') === k) return; localStorage.setItem('winterarc_ck_prompt', k); }catch(e){}
+  tab = 'today'; render(); checkinOpen();
+}
 function checkinCardHtml(){
   const c = state.checkins[dkey(today())], h = new Date().getHours();
+  if(!c && h >= 18) return '';   // steht dann ganz oben
   if(c) return '<div class="check-card done" data-act="checkin">Abend-Check erledigt · Tag war <b>' + MOODS[c.mood - 1] + '</b><span>ändern</span></div>';
   return '<div class="check-card' + (h >= 18 ? ' due' : '') + '" data-act="checkin">Abend-Check<span>' + (h >= 18 ? 'Jetzt – 30 Sekunden' : 'ab heute Abend') + '</span></div>';
 }
@@ -1712,6 +1731,7 @@ function whatsNew(){
   let seen = null; try{ seen = localStorage.getItem('winterarc_seen_ver'); localStorage.setItem('winterarc_seen_ver', VERSION); }catch(e){}
   if(!seen || seen === VERSION || !state.arc) return;
   openSheet('<h3>Neu in ' + VERSION + '</h3><ul class="news">'
+    + '<li><b>Abend-Check sichtbarer:</b> Ab 18 Uhr steht er ganz oben und leuchtet. Ab 20 Uhr öffnet er sich einmal am Abend von selbst.</li>'
     + '<li><b>Offline:</b> Die App funktioniert jetzt auch ohne Internet – auch im Flugmodus. Alles wird gespeichert.</li>'
     + '<li><b>Fokus-Modus:</b> Wähl 3 Gewohnheiten, auf die du dich konzentrierst. Die anderen werden pausiert – nichts geht verloren. Zu finden in den Einstellungen.</li>'
     + '<li><b>Mo–Fr und Wochenende:</b> Gewohnheiten nur an Werktagen (z. B. Hausaufgaben) oder nur am Wochenende. An freien Tagen stehen sie unter „Heute frei“ und zählen nicht gegen deinen perfekten Tag.</li>'
@@ -1857,6 +1877,7 @@ document.addEventListener('visibilitychange', () => {
   if(ls && hasData(ls) && ls.rev > (state.rev || 0) && $('#modal').hidden){ state = ls; render(); }
   else if(hasData(state) && !(ls && hasData(ls))){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} idbPut('state', JSON.stringify(state)); }
   dayCheck();
+  setTimeout(checkinAutoPrompt, 800);
 });
 window.addEventListener('pagehide', () => { if(hasData(state)){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} } });
 setInterval(dayCheck, 60000);
@@ -1875,7 +1896,7 @@ window.addEventListener('offline', () => { netBadge(); toast('Offline – alles 
 netBadge();
 bootStorage().then(async () => {
   if(!cloudMeta()){ try{ const c = await idbGet('cloud'); if(c) localStorage.setItem(CLOUD_KEY, c); }catch(e){} }
-  whatsNew(); cloudSync();
+  whatsNew(); cloudSync(); setTimeout(checkinAutoPrompt, 1800);
 });
 window.addEventListener('online', () => cloudSync());
 setTimeout(() => checkUpdate(false), 1500);

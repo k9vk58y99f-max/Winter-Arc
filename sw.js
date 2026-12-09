@@ -1,7 +1,7 @@
 // Winter Arc – Offline-Speicher (Service Worker)
 // Die App selbst kommt, wenn möglich, frisch aus dem Netz (damit Updates ankommen) – sonst aus dem Speicher.
 // Bilder und Schriften kommen aus dem Speicher.
-const CACHE = 'winterarc-3.14.0';
+const CACHE = 'winterarc-3.15.0';
 const FILES = [
   "./",
   "./index.html",
